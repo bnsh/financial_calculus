@@ -21,6 +21,10 @@ class BabyBase(ABC):
         self._dt = dt
     #pylint: enable=too-many-arguments,too-many-positional-arguments,invalid-name
 
+    @property
+    @abstractmethod
+    def type(self) -> str: ...
+
     #pylint: disable=invalid-name
     @property
     def dt(self) -> float:
@@ -103,6 +107,10 @@ class BabyForward(BabyBase):
         # strike_price is "k" in the book (and most finance literature)
         self._strike_price = strike_price
 
+    @property
+    def type(self) -> str:
+        return "Forward"
+
     def payoff(self, val: float) -> float:
         return val - self._strike_price
 
@@ -136,12 +144,20 @@ class Portfolio:
         )
 
     def report(self) -> None:
+        # The bond value is the same whether up or down.
+        bond_value_t0 = self._bond_amount * self._quote.bond_price
+        bond_value_t1 = self._bond_amount * self._quote.bond_price * self._quote.exprdt
+        option_value_0 = self._option_amount * self._quote.expected_price
+        option_value_up = self._option_amount * self._quote.payoff(self._quote.up)
+        option_value_down = self._option_amount * self._quote.payoff(self._quote.down)
+
         print("# Up movement.")
         print( "|type |amount|price@t=0|value@t=0|price@t=dt|value@t=dt|")
         print( "|-----|-----:|--------:|--------:|---------:|---------:|")
         print(f"|Stock|{self._stock_amount:.7f}|${self._quote.curr:.4f}|${self._stock_amount*self._quote.curr:.4f}|${self._quote.up:.4f}|${self._stock_amount*self._quote.up:.4f}|")
-        print(f"|Bond|{self._bond_amount:.7f}|${self._quote.bond_price:.4f}|${self._bond_amount*self._quote.bond_price:.4f}|${self._quote.bond_price * self._quote.exprdt:.4f}|${self._bond_amount*self._quote.up:.4f}|")
-        print(f"|Option|{self._option_amount:.7f}|${self._quote.expected_price:.4f}|${self._option_amount*self._quote.expected_price:.4f}|${self._quote.payoff(self._quote.up):.4f}|${self._option_amount*self._quote.payoff(self._quote.up):.4f}|")
+
+        print(f"|Bond|{self._bond_amount:.7f}|${self._quote.bond_price:.4f}|${bond_value_t0:.4f}|${self._quote.bond_price * self._quote.exprdt:.4f}|${bond_value_t1:.4f}|")
+        print(f"|{self._quote.type:s}|{self._option_amount:.7f}|${self._quote.expected_price:.4f}|${option_value_0:.4f}|${self._quote.payoff(self._quote.up):.4f}|${option_value_up:.4f}|")
         print( "|-----|-----:|--------:|--------:|---------:|---------:|")
 
         print(f"|Total|||${self.entry_price():.4f}||${self.exit_price(1):.4f}|")
@@ -150,8 +166,8 @@ class Portfolio:
         print( "|type |amount|price@t=0|value@t=0|price@t=dt|value@t=dt|")
         print( "|-----|-----:|--------:|--------:|---------:|---------:|")
         print(f"|Stock|{self._stock_amount:.7f}|${self._quote.curr:.4f}|${self._stock_amount*self._quote.curr:.4f}|${self._quote.down:.4f}|${self._stock_amount*self._quote.down:.4f}|")
-        print(f"|Bond|{self._bond_amount:.7f}|${self._quote.bond_price:.4f}|${self._bond_amount*self._quote.bond_price:.4f}|${self._quote.bond_price * self._quote.exprdt:.4f}|${self._bond_amount*self._quote.down:.4f}|")
-        print(f"|Option|{self._option_amount:.7f}|${self._quote.expected_price:.4f}|${self._option_amount*self._quote.expected_price:.4f}|${self._quote.payoff(self._quote.down):.4f}|${self._option_amount*self._quote.payoff(self._quote.down):.4f}|")
+        print(f"|Bond|{self._bond_amount:.7f}|${self._quote.bond_price:.4f}|${bond_value_t0:.4f}|${self._quote.bond_price * self._quote.exprdt:.4f}|${bond_value_t1:.4f}|")
+        print(f"|{self._quote.type:s}|{self._option_amount:.7f}|${self._quote.expected_price:.4f}|${option_value_0:.4f}|${self._quote.payoff(self._quote.down):.4f}|${option_value_down:.4f}|")
         print( "|-----|-----:|--------:|--------:|---------:|---------:|")
 
         print(f"|Total|||${self.entry_price():.4f}||${self.exit_price(0):.4f}|")
@@ -171,6 +187,7 @@ def main() -> None:
     expected_price = option.expected_price
     arbitrage_price = option.arbitrage_price
     print(f"{expected_price=:.7f}, {arbitrage_price=:.7f}")
+    print(f"{option.arbitrage_probability:.7f}")
     print(option.compute_outcome())
 
     # The market has priced the option (stupidly) at the expected price.
